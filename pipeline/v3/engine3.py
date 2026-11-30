@@ -152,6 +152,7 @@ def flag_badge(d, x, y, it, u):
     d.text((x + 12, y + 5), s, font=F["tag"], fill=fade(c, u)); return 42
 
 # ---------- templates ----------
+_DS = {}
 def T_chart(img, d, b, lt, dur):
     v = b["visual"]; x0, y0, x1, y1 = CONTENT
     if v.get("headline"):
@@ -159,7 +160,12 @@ def T_chart(img, d, b, lt, dur):
         lines = wrap(d, hl, F["h2"], x1 - x0)
         for i, l in enumerate(lines[:2]): d.text((x0, y0 + i * 62), l, font=F["h2"], fill=fade(WHITE, u))
         y0 += 62 * min(2, len(lines)) + 18
-    EC.draw(img, (x0, y0, x1, y1), v, lt, DATA, F, S if not VERT else 1.0)
+    data = DATA
+    if v.get("candles"):                      # per-beat data set (e.g. LBMA daily history)
+        k = (v["candles"], v.get("asof"))
+        if k not in _DS: _DS[k] = EC.Data(json.load(open(v["candles"]))["candles"], v.get("asof"))
+        data = _DS[k]
+    EC.draw(img, (x0, y0, x1, y1), v, lt, data, F, S if not VERT else 1.0)
 
 def T_headline(img, d, b, lt, dur):
     v = b["visual"]; x0, y0, x1, y1 = CONTENT
@@ -365,6 +371,29 @@ def T_image(img, d, b, lt, dur):
         if it.get("sub"): d.text((tx, ty), it["sub"], font=F["sm"], fill=fade(MUTED, u)); ty += 40
         ty += 18
 
+def T_cols(img, d, b, lt, dur):
+    """Column graphic around a zero line: items [{label, value, col?, at?}], optional unit, note"""
+    v = b["visual"]; x0, y0, x1, y1 = CONTENT
+    if v.get("title"): d.text((x0, y0), v["title"], font=F["h2"], fill=fade(WHITE, ease(lt / 0.4))); y0 += 96
+    items = v["items"]; n = len(items); mx = v.get("max") or max(abs(it["value"]) for it in items) or 1
+    top, bot = y0 + 50, y1 - 70; zero = top + (bot - top) * (mx / (2 * mx)) if any(it["value"] < 0 for it in items) else bot
+    half = min(zero - top, bot - zero) if zero < bot else bot - top
+    cw = (x1 - x0) / n; d.line([x0, zero, x1, zero], fill=LINE, width=2)
+    t0 = v.get("at", 0.4); per = v.get("per", 0.12)
+    for i, it in enumerate(items):
+        u = ease((lt - it.get("at", t0 + i * per)) / 0.5)
+        if u <= 0: continue
+        val = it["value"]; c = C(it.get("col", "green" if val >= 0 else "red")); hgt = half * abs(val) / mx * u
+        xa, xb = x0 + i * cw + cw * 0.16, x0 + (i + 1) * cw - cw * 0.16
+        if val >= 0: d.rectangle([xa, zero - hgt, xb, zero], fill=mix(BG, c, (0.9 if it.get("hl", True) else 0.45) * u))
+        else: d.rectangle([xa, zero, xb, zero + hgt], fill=mix(BG, c, (0.9 if it.get("hl", True) else 0.45) * u))
+        lab = it["label"]; d.text((x0 + i * cw + cw / 2 - tw(d, lab, F["sm"]) / 2, bot + 14), lab, font=F["sm"], fill=fade(MUTED, u))
+        if it.get("text"):
+            tx_ = it["text"]; ty_ = zero - hgt - 34 if val >= 0 else zero + hgt + 6
+            d.text((x0 + i * cw + cw / 2 - tw(d, tx_, F["sm"]) / 2, ty_), tx_, font=F["sm"], fill=fade(c, u))
+    if v.get("note"):
+        un = ease((lt - v.get("note_at", 1.5)) / 0.5); d.text((x0, top - 44), v["note"], font=F["h3"], fill=fade(GOLD, un))
+
 def T_title(img, d, b, lt, dur):
     v = b["visual"]; x0, y0, x1, y1 = CONTENT
     lines = v["lines"]; f = F["h1"] if not VERT else F["h1"]
@@ -388,7 +417,7 @@ def T_outro(img, d, b, lt, dur):
         d.text(((W - tw(d, l, F["sm"])) / 2, H * 0.36 + 270 + j * 40), l, font=F["sm"], fill=fade(MUTED, ease((lt - 1.4) / 0.5)))
 
 TPL = {"chart": T_chart, "headline": T_headline, "stat": T_stat, "compare": T_compare, "list": T_list, "mechanism": T_mechanism,
-       "scenarios": T_scenarios, "triggers": T_triggers, "title": T_title, "outro": T_outro, "bars": T_bars, "image": T_image}
+       "scenarios": T_scenarios, "triggers": T_triggers, "title": T_title, "outro": T_outro, "bars": T_bars, "image": T_image, "cols": T_cols}
 
 def beat_at(t):
     for b in BEATS:

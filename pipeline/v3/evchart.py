@@ -108,7 +108,8 @@ def draw(img, box, spec, lt, data, F, S=1.0):
         if it["type"] == "zone":
             u = ease((lt - it.get("at", 0)) / it.get("dur", 0.6)); _O.zone_fill(d, it, u, data, X, Y, px0, px1, S)
     # candles
-    n = max(1, (vb - va) / 3600); cw = max(1.0, (px1 - px0) / n * 0.62)
+    _step = sorted(b_["ts"] - a_["ts"] for a_, b_ in zip(data.c, data.c[1:]))[len(data.c) // 2] if len(data.c) > 2 else 3600   # median bar spacing (hourly or daily)
+    n = max(1, (vb - va) / max(3600, _step)); cw = max(1.0, (px1 - px0) / n * 0.62)
     for c in cs:
         x = X(c["ts"]); colr = UP if c["c"] >= c["o"] else DN
         d.line([(x, Y(c["h"])), (x, Y(c["l"]))], fill=colr, width=max(1, int(cw / 5)))
