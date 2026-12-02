@@ -83,7 +83,7 @@ def hud(d, t):
     d.text((M, 20), META.get("brand", "ANONYMOUS WOLF TRADER"), font=F["h3"].font_variant(size=30), fill=WHITE)
     d.text((M + 470, 28), META.get("vdate", ""), font=F["tag"], fill=MUTED)
     if DATA:
-        c = DATA.c[-1]; s = f"PAXG-USD {c['c']:,.1f}  ·  AS OF {EC.datetime.datetime.fromtimestamp(DATA.asof, EC.datetime.timezone.utc).strftime('%d %b %H:%M UTC').upper()}"
+        c = DATA.c[-1]; s = f"{META.get('ticker', 'PAXG-USD')} {c['c']:,.1f}  ·  AS OF {EC.datetime.datetime.fromtimestamp(DATA.asof, EC.datetime.timezone.utc).strftime('%d %b %H:%M UTC').upper()}"
         d.text((W - M - tw(d, s, F["tag"]), 28), s, font=F["tag"], fill=MUTED)
 
 def kind_tag(d, b, u):

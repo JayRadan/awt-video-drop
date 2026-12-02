@@ -88,7 +88,7 @@ def draw(img, box, spec, lt, data, F, S=1.0):
     while p <= hi:
         y = Y(p); d.line([(px0, y), (px1, y)], fill=GRIDC, width=1)
         d.text((px1 + int(12 * S), y - int(12 * S)), fmt(p), font=F["axis"], fill=AX); p += st
-    d.text((px1 + int(12 * S), py0 - int(30 * S)), "USD/oz", font=F["axis_s"], fill=AX)
+    d.text((px1 + int(12 * S), py0 - int(30 * S)), spec.get("unit", "USD/oz"), font=F["axis_s"], fill=AX)
     # date axis: day boundaries (UTC)
     day = datetime.datetime.fromtimestamp(va, datetime.timezone.utc).replace(hour=0, minute=0) + datetime.timedelta(days=1)
     ndays = (vb - va) / 86400; dayw = (px1 - px0) / max(0.5, ndays); labw = d.textlength("MON 26 OCT", font=F["axis_s"]) + 16
@@ -192,6 +192,17 @@ class _O:
         if u > 0.5 and it.get("label"):
             ly = (max(ya, yb) - int(22 * S)) if it.get("future") else (min(ya, yb) - int(20 * S))
             _label(d, xa + int((px1 - xa) * it.get("label_x", 0)) + int(10 * S), ly + (int(int(22 * S) + abs(ya - yb) + int(8 * S)) if it.get("label_below") else 0), it["label"], c, F, S)
+    @staticmethod
+    def vband(d, it, u, lt, data, X, Y, px0, py0, px1, py1, F, S):
+        """Vertical date marker / band (also in the future): {from, to?, label, col, label_y (0-1)}"""
+        c = col(it.get("col", "gold")); a, b = ts(it["from"]), ts(it.get("to", it["from"]))
+        xa, xb = max(px0, X(a)), min(px1, X(b))
+        if xb - xa > 3 * S:
+            d.rectangle([xa, py0, xb, py1], fill=tuple(int(9 + (v - 9) * 0.16 * u) for v in c))
+            d.line([(xb, py0), (xb, py0 + (py1 - py0) * u)], fill=tuple(int(v * 0.6) for v in c), width=1)
+        _dash(d, (xa, py0), (xa, py0 + (py1 - py0) * u), c, max(2, int(3 * S)))
+        if u > 0.5 and it.get("label"):
+            _label(d, xa + int(8 * S), py0 + (py1 - py0) * it.get("label_y", 0.08), it["label"], c, F, S, anchor=it.get("anchor", "l"))
     @staticmethod
     def highlight(d, it, u, lt, data, X, Y, px0, py0, px1, py1, F, S):
         c = col(it.get("col", "gold")); a, b = ts(it["from"]), ts(it.get("to", it["from"]))
