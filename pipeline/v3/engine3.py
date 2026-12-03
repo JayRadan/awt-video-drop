@@ -424,9 +424,23 @@ def beat_at(t):
         if b["start"] <= t < b["end"]: return b
     return BEATS[-1] if t >= BEATS[-1]["start"] else BEATS[0]
 
+_BGF = {}
+def bg_frame(spec, lt):
+    """Moving picture background for a beat: {"dir": "clips/nyse", "n": 150, "fps": 15, "dim": 0.5}"""
+    n = spec["n"]; i = int(max(0, lt) * spec.get("fps", 15))
+    if n > 1: i = i % (2 * n - 2); i = i if i < n else 2 * n - 2 - i
+    else: i = 0
+    p = "%s%s/%04d.jpg" % (spec["dir"], "_v" if VERT else "", i + 1)
+    im = np.asarray(Image.open(p).convert("RGB")).astype(np.float32)
+    if "g" not in _BGF:
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        _BGF["g"] = ((0.55 + 0.45 * xx / W) if not VERT else (0.55 + 0.45 * (1 - yy / H)))[..., None]
+    u = ease(lt / 0.5); a = im * spec.get("dim", 0.5) * (_BGF["g"] if spec.get("grad", True) else 1.0)
+    return np.clip(_BGG * (1 - u) + a * u, 0, 255).astype(np.uint8)
+
 def render_beat(t, b):
     lt = t - b["start"]; dur = b["end"] - b["start"]
-    img = Image.fromarray(background(t)); d = ImageDraw.Draw(img)
+    img = Image.fromarray(bg_frame(b["bg"], lt) if b.get("bg") else background(t)); d = ImageDraw.Draw(img)
     tpl = b["visual"]["template"]
     TPL[tpl](img, d, b, lt, dur)
     d = ImageDraw.Draw(img)
