@@ -103,7 +103,24 @@ def source_line(d, b, u):
         d.text((M, y - i * 26), l, font=F["src"], fill=fade(DIM, u))
 
 # ---------- captions ----------
+_FA = {}
+def caption_fa(d, t):
+    """Sentence-level subtitles from META["subs"] (e.g. Persian, right-to-left), replacing the English captions."""
+    if "subs" not in _FA:
+        _FA["subs"] = json.load(open(META["subs"])); _FA["f"] = ImageFont.truetype("fonts/Vazirmatn-Bold.ttf", 66 if VERT else 46)
+    i = next((k for k, s in enumerate(SENTS) if s["start"] - 0.1 <= t < (SENTS[k + 1]["start"] - 0.1 if k + 1 < len(SENTS) else s["end"] + 1.0)), None)
+    if i is None or i >= len(_FA["subs"]): return
+    f = _FA["f"]; kw = dict(direction="rtl", language="fa"); lines, line = [], ""
+    for w in _FA["subs"][i].split():
+        if line and d.textlength(line + " " + w, font=f, **kw) > W - 2 * M - 40: lines.append(line); line = w
+        else: line = (line + " " + w).strip()
+    if line: lines.append(line)
+    lh = 100 if VERT else 62; y = (H - CAP_H + 70) if VERT else (H - 40 - lh * len(lines))
+    for l in lines[:4]:
+        d.text((W / 2, y), l, font=f, fill=WHITE, anchor="ma", stroke_width=5 if VERT else 3, stroke_fill=(0, 0, 0), **kw); y += lh
+
 def caption(d, t):
+    if META.get("subs"): return caption_fa(d, t)
     if VERT: return caption_vert(d, t)
     cur = next((s for s in SENTS if s["start"] <= t < s["end"]), None)
     if not cur: return
